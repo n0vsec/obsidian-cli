@@ -17,9 +17,13 @@ A command-line interface for managing Obsidian vaults via the [Local REST API](h
 ## Requirements
 
 - [Obsidian](https://obsidian.md/) with the [Local REST API](https://github.com/coddingtonbear/obsidian-local-rest-api) plugin installed and enabled
-- Go 1.21+ (for building from source)
+- Go 1.24+ (for building from source)
 
 ## Installation
+
+### Pre-built Binaries
+
+Download the latest release for your platform from the [Releases](https://github.com/n0v/obsidian-cli/releases) page.
 
 ### From Source
 
@@ -89,6 +93,23 @@ obsidian-cli --profile work note list
 - `OBSIDIAN_API_PORT` - API port (default: 27124)
 
 ## Usage
+
+### Global Flags
+
+These flags work with any command:
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--format` | `-f` | Output format: json, jsonl, text, markdown (default: text) |
+| `--profile` | `-p` | Config profile to use (default: default) |
+| `--verbose` | `-v` | Verbose output |
+| `--api-key` | | API key (overrides config/env) |
+| `--host` | | API host (default: 127.0.0.1) |
+| `--port` | | API port (default: 27124) |
+| `--protocol` | | API protocol: http or https (default: https) |
+| `--verify-ssl` | | Verify SSL certificate (default: false) |
+| `--config` | | Config file path |
+| `--version` | | Show version |
 
 ### Note Operations
 

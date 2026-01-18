@@ -28,7 +28,20 @@ var (
 	format    string
 	verbose   bool
 	apiClient *api.Client
+
+	// Version info set at build time
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
 )
+
+// SetVersionInfo sets the version information from main
+func SetVersionInfo(v, c, d string) {
+	version = v
+	commit = c
+	date = d
+	rootCmd.Version = version
+}
 
 var rootCmd = &cobra.Command{
 	Use:   "obsidian-cli",

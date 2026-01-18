@@ -1,7 +1,7 @@
 # obsidian-cli - Progress Tracking
 
 **Created**: 2025-12-03
-**Last Updated**: 2025-12-03 22:50 PST
+**Last Updated**: 2026-01-17 16:57 PST
 
 ## Current Status
 
@@ -16,8 +16,8 @@ Includes unit tests with 72% coverage for formatter and 42.7% for API client.
 
 ## Next Steps
 
-1. Optional: Release packaging with goreleaser
-2. Optional: CI/CD pipeline
+1. Tag and publish first release (`git tag v1.0.0 && goreleaser release --clean`)
+2. Optional: CI/CD pipeline for automated releases
 3. Project is feature-complete and documented
 
 ## Known Blockers
@@ -106,11 +106,43 @@ obsidian-cli/
 ├── CLAUDE.md                 - Project instructions for Claude Code
 ├── PROGRESS.md               - This file
 ├── SESSION_ERRORS.md         - Bug reports from real-world usage
+├── .goreleaser.yaml          - Release packaging config
 ├── obsidian-cli-implementation-plan.md
 └── obsidian-cli-startup-guide.md
 ```
 
 ## Recent Sessions
+
+### 2026-01-17 16:26-16:57 - Local Setup & Release Packaging
+
+**Context:** Setting up obsidian-cli on new machine and configuring goreleaser for release packaging.
+
+**Work completed:**
+- ✅ Built binary and symlinked to `~/.local/bin/obsidian-cli`
+- ✅ Created config at `~/.config/obsidian-cli/config.yaml` with API key
+- ✅ Installed zsh completions to `~/.zsh/completions/_obsidian-cli`
+- ✅ Added fpath to `.zshrc` for custom completions
+- ✅ Installed goreleaser v2
+- ✅ Created `.goreleaser.yaml` for cross-platform builds (linux/darwin/windows × amd64/arm64)
+- ✅ Added version info via ldflags (`main.go`, `cmd/root.go`)
+- ✅ Tested snapshot build - all 6 binaries built successfully
+
+**Files created/modified:**
+- `.goreleaser.yaml` - **NEW** Release configuration
+- `main.go` - Added version/commit/date variables
+- `cmd/root.go` - Added `SetVersionInfo()` and version handling
+- `~/.zshrc` - Added fpath for completions
+- `~/.zsh/completions/_obsidian-cli` - **NEW** Zsh completions
+- `~/.config/obsidian-cli/config.yaml` - **NEW** User config
+
+**Testing status:**
+- ✅ `obsidian-cli note list` - connected to Obsidian successfully
+- ✅ `obsidian-cli --version` - shows version info
+- ✅ `goreleaser build --snapshot` - all 6 platform builds succeeded
+
+**Next action:** Tag v1.0.0 and run `goreleaser release --clean` to publish
+
+---
 
 ### 2025-12-03 22:36-22:50 - Bug Fixes & Test Infrastructure
 
