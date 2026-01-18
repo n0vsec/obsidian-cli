@@ -33,5 +33,11 @@ Thumbs.db
 obsidian-cli.zip
 *.zip
 
-# Concept/planning docs (keep implementation plan and startup guide)
+# Local development files (not for public repo)
+CLAUDE.md
+PROGRESS.md
+SESSION_ERRORS.md
+obsidian-cli-implementation-plan.md
+obsidian-cli-startup-guide.md
 obsidian-cli-concept.md
+.gitea/
