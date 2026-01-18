@@ -1,6 +1,9 @@
 # Binary
 obsidian-cli
 
+# Goreleaser
+dist/
+
 # Build artifacts
 *.exe
 *.exe~
