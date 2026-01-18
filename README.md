@@ -23,12 +23,28 @@ A command-line interface for managing Obsidian vaults via the [Local REST API](h
 
 ### Pre-built Binaries
 
-Download the latest release for your platform from the [Releases](https://github.com/n0v/obsidian-cli/releases) page.
+Download the latest release for your platform from the [Releases](https://github.com/n0vsec/obsidian-cli/releases) page.
+
+**Linux/macOS:**
+```bash
+# Set version and platform
+VERSION=1.0.0
+# Options: linux_amd64, linux_arm64, darwin_amd64, darwin_arm64
+PLATFORM=linux_amd64
+
+curl -LO "https://github.com/n0vsec/obsidian-cli/releases/download/v${VERSION}/obsidian-cli_${VERSION}_${PLATFORM}.tar.gz"
+tar xzf obsidian-cli_${VERSION}_${PLATFORM}.tar.gz
+sudo mv obsidian-cli /usr/local/bin/
+```
+
+**Windows:**
+
+Download the appropriate `.zip` from the [Releases](https://github.com/n0vsec/obsidian-cli/releases) page and add to your PATH.
 
 ### From Source
 
 ```bash
-git clone https://github.com/n0v/obsidian-cli.git
+git clone https://github.com/n0vsec/obsidian-cli.git
 cd obsidian-cli
 go build -o obsidian-cli .
 ```
@@ -36,7 +52,7 @@ go build -o obsidian-cli .
 ### Go Install
 
 ```bash
-go install github.com/n0v/obsidian-cli@latest
+go install github.com/n0vsec/obsidian-cli@latest
 ```
 
 ## Configuration
