@@ -10,6 +10,7 @@ A command-line interface for managing Obsidian vaults via the [Local REST API](h
 - **Command Execution**: List and run Obsidian commands
 - **Frontmatter Access**: Read and extract YAML frontmatter
 - **Tag Aggregation**: List all tags with usage counts
+- **Path Filtering**: Protect sensitive notes with gitignore-style patterns
 - **Multiple Output Formats**: JSON, JSONL, text, and markdown
 - **Shell Completions**: Bash, Zsh, Fish, and PowerShell
 - **Profile Support**: Multiple vault configurations
@@ -124,6 +125,8 @@ These flags work with any command:
 | `--port` | | API port (default: 27124) |
 | `--protocol` | | API protocol: http or https (default: https) |
 | `--verify-ssl` | | Verify SSL certificate (default: false) |
+| `--vault-path` | | Vault path for loading .obsidian-cli-ignore |
+| `--no-filter` | | Disable path filtering |
 | `--config` | | Config file path |
 | `--version` | | Show version |
 
@@ -234,6 +237,46 @@ obsidian-cli config init
 obsidian-cli config init --force --api-key "new-key"
 ```
 
+### Path Filtering
+
+Protect sensitive notes from CLI access using gitignore-style patterns. This is especially useful when AI agents interact with your vault.
+
+Create a `.obsidian-cli-ignore` file in your vault root:
+
+```bash
+# Block entire directories
+Private/**
+Journal/**
+Daily/**
+
+# Block by file pattern
+**/*.secret.md
+**/credentials.*
+
+# Allow exceptions (override deny rules)
+!Private/Shareable/**
+```
+
+Use with `--vault-path` to enable filtering:
+
+```bash
+# List notes (sensitive paths hidden)
+obsidian-cli --vault-path ~/vault note list
+
+# Blocked paths return an error
+obsidian-cli --vault-path ~/vault note read "Private/secret.md"
+# Error: access denied: Private/secret.md (matches pattern "Private/**")
+
+# Check what's filtered
+obsidian-cli --vault-path ~/vault filter show
+obsidian-cli --vault-path ~/vault filter check "Private/diary.md"
+
+# Bypass filtering for trusted operations
+obsidian-cli --vault-path ~/vault --no-filter note read "Private/secret.md"
+```
+
+Filtering applies to: `note list`, `note read/write/append/delete`, `search simple`, `search omnisearch`, and `frontmatter get`.
+
 ### Output Formats
 
 All commands support multiple output formats via `--format`:
@@ -289,6 +332,7 @@ obsidian-cli completion powershell | Out-String | Invoke-Expression
 | 2 | Not found |
 | 3 | Configuration error |
 | 4 | API error |
+| 5 | Access denied (path filtered) |
 
 ## Tips
 
