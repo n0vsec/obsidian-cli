@@ -114,4 +114,10 @@ func init() {
 	searchCmd.AddCommand(searchOmnisearchCmd)
 	// Allow queries starting with '-'
 	searchOmnisearchCmd.Flags().SetInterspersed(false)
+
+	// Omnisearch connection flags
+	searchOmnisearchCmd.Flags().String("omnisearch-host", "", "Omnisearch host (default: 127.0.0.1, use [::1] for IPv6)")
+	searchOmnisearchCmd.Flags().Int("omnisearch-port", 0, "Omnisearch port (default: 51736)")
+	viper.BindPFlag("omnisearch.host", searchOmnisearchCmd.Flags().Lookup("omnisearch-host"))
+	viper.BindPFlag("omnisearch.port", searchOmnisearchCmd.Flags().Lookup("omnisearch-port"))
 }
