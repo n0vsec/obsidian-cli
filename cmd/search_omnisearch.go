@@ -77,6 +77,17 @@ Examples:
 			return fmt.Errorf("omnisearch request failed")
 		}
 
+		// Filter results by path
+		if pathFilter := GetPathFilter(); pathFilter != nil {
+			var filtered []OmnisearchResult
+			for _, r := range results {
+				if pathFilter.IsAllowed(r.Path) {
+					filtered = append(filtered, r)
+				}
+			}
+			results = filtered
+		}
+
 		if len(results) == 0 {
 			formatter.Print("No results found")
 			return nil

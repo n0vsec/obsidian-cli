@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/n0v/obsidian-cli/internal/filter"
 )
 
 var (
@@ -30,6 +32,16 @@ Examples:
 		notePath := args[0]
 		client := GetAPIClient()
 		formatter := NewFormatter()
+
+		// Check path filter
+		if err := CheckPathAllowed(notePath); err != nil {
+			if filter.IsAccessDenied(err) {
+				formatter.Error(err)
+				os.Exit(ExitAccessDenied)
+			}
+			formatter.Error(err)
+			return err
+		}
 
 		content := appendContent
 

@@ -10,24 +10,28 @@ import (
 	"github.com/spf13/viper"
 
 	"github.com/n0v/obsidian-cli/internal/api"
+	"github.com/n0v/obsidian-cli/internal/filter"
 	"github.com/n0v/obsidian-cli/internal/output"
 )
 
 // Exit codes
 const (
-	ExitSuccess     = 0
-	ExitError       = 1
-	ExitNotFound    = 2
-	ExitConfigError = 3
-	ExitAPIError    = 4
+	ExitSuccess      = 0
+	ExitError        = 1
+	ExitNotFound     = 2
+	ExitConfigError  = 3
+	ExitAPIError     = 4
+	ExitAccessDenied = 5
 )
 
 var (
-	cfgFile   string
-	profile   string
-	format    string
-	verbose   bool
-	apiClient *api.Client
+	cfgFile    string
+	profile    string
+	format     string
+	verbose    bool
+	noFilter   bool
+	apiClient  *api.Client
+	pathFilter *filter.PathFilter
 
 	// Version info set at build time
 	version = "dev"
@@ -59,21 +63,52 @@ Example usage:
 }
 
 func persistentPreRunE(cmd *cobra.Command, args []string) error {
-	// Skip client init for commands that don't need API access
-	skipCommands := map[string]bool{
+	// Commands that don't need any initialization
+	skipAllCommands := map[string]bool{
 		"completion": true,
 		"help":       true,
-		"config":     true,
-		"init":       true,
-		"show":       true,
 		"man":        true,
 	}
-	if skipCommands[cmd.Name()] {
+	if skipAllCommands[cmd.Name()] {
 		return nil
 	}
 
 	// Also skip for root command with no subcommand (showing help)
 	if cmd.Name() == "obsidian-cli" && len(args) == 0 {
+		return nil
+	}
+
+	// Commands that need filters but not API client
+	filterOnlyCommands := map[string]bool{
+		"filter": true,
+		"check":  true,
+		"show":   true,
+	}
+
+	// Commands that don't need API client at all
+	skipAPICommands := map[string]bool{
+		"config": true,
+		"init":   true,
+	}
+
+	// Check if parent is filter command
+	isFilterCmd := filterOnlyCommands[cmd.Name()]
+	if cmd.Parent() != nil && cmd.Parent().Name() == "filter" {
+		isFilterCmd = true
+	}
+
+	// Initialize filters for filter commands
+	if isFilterCmd && !noFilter {
+		if err := initFilters(); err != nil {
+			if verbose {
+				fmt.Fprintf(os.Stderr, "Warning: failed to load filters: %v\n", err)
+			}
+		}
+		return nil
+	}
+
+	// Skip API client init for config commands
+	if skipAPICommands[cmd.Name()] {
 		return nil
 	}
 
@@ -107,6 +142,10 @@ func init() {
 	rootCmd.PersistentFlags().String("api-key", "", "API key (or use OBSIDIAN_API_KEY env var)")
 	rootCmd.PersistentFlags().Bool("verify-ssl", false, "verify SSL certificate")
 
+	// Path filtering flags
+	rootCmd.PersistentFlags().BoolVar(&noFilter, "no-filter", false, "disable path filtering")
+	rootCmd.PersistentFlags().String("vault-path", "", "vault path for loading .obsidian-cli-ignore")
+
 	// Bind flags to Viper
 	viper.BindPFlag("profile", rootCmd.PersistentFlags().Lookup("profile"))
 	viper.BindPFlag("output.format", rootCmd.PersistentFlags().Lookup("format"))
@@ -115,6 +154,7 @@ func init() {
 	viper.BindPFlag("api.protocol", rootCmd.PersistentFlags().Lookup("protocol"))
 	viper.BindPFlag("api_key", rootCmd.PersistentFlags().Lookup("api-key"))
 	viper.BindPFlag("api.verify_ssl", rootCmd.PersistentFlags().Lookup("verify-ssl"))
+	viper.BindPFlag("vault_path", rootCmd.PersistentFlags().Lookup("vault-path"))
 }
 
 func initConfig() {
@@ -190,6 +230,45 @@ func initClient() error {
 		fmt.Fprintf(os.Stderr, "Connecting to %s://%s:%d\n", protocol, host, port)
 	}
 
+	// Load path filters unless disabled
+	if !noFilter {
+		if err := initFilters(); err != nil {
+			if verbose {
+				fmt.Fprintf(os.Stderr, "Warning: failed to load filters: %v\n", err)
+			}
+			// Non-fatal - continue without filters
+		}
+	}
+
+	return nil
+}
+
+func initFilters() error {
+	// Load filter config from viper
+	var cfg *filter.Config
+	if viper.IsSet("filters") {
+		cfg = &filter.Config{
+			Deny:  viper.GetStringSlice("filters.deny"),
+			Allow: viper.GetStringSlice("filters.allow"),
+		}
+	}
+
+	// Get vault path for loading .obsidian-cli-ignore
+	vaultPath := viper.GetString("vault_path")
+
+	// Load and merge filters
+	f, err := filter.LoadFilters(cfg, vaultPath)
+	if err != nil {
+		return err
+	}
+
+	pathFilter = f
+
+	if verbose && pathFilter != nil && !pathFilter.Empty() {
+		fmt.Fprintf(os.Stderr, "Path filter active: %d deny, %d allow patterns\n",
+			len(pathFilter.DenyPatterns()), len(pathFilter.AllowPatterns()))
+	}
+
 	return nil
 }
 
@@ -211,4 +290,38 @@ func NewFormatter() *output.Formatter {
 // IsVerbose returns whether verbose mode is enabled
 func IsVerbose() bool {
 	return verbose
+}
+
+// GetPathFilter returns the initialized path filter (may be nil)
+func GetPathFilter() *filter.PathFilter {
+	return pathFilter
+}
+
+// CheckPathAllowed returns an error if the path is denied by filters.
+// Returns nil if allowed or if no filter is active.
+func CheckPathAllowed(path string) error {
+	if pathFilter == nil {
+		return nil
+	}
+	if pathFilter.IsAllowed(path) {
+		return nil
+	}
+	pattern := pathFilter.WhyDenied(path)
+	return &filter.AccessDeniedError{Path: path, Pattern: pattern}
+}
+
+// FilterPaths filters a slice of paths, returning only allowed paths.
+// If no filter is active, returns the input unchanged.
+func FilterPaths(paths []string) []string {
+	if pathFilter == nil {
+		return paths
+	}
+
+	var allowed []string
+	for _, p := range paths {
+		if pathFilter.IsAllowed(p) {
+			allowed = append(allowed, p)
+		}
+	}
+	return allowed
 }

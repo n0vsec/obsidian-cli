@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/n0v/obsidian-cli/internal/api"
+	"github.com/n0v/obsidian-cli/internal/filter"
 )
 
 var frontmatterGetKey string
@@ -27,6 +28,16 @@ Examples:
 		notePath := args[0]
 		client := GetAPIClient()
 		formatter := NewFormatter()
+
+		// Check path filter
+		if err := CheckPathAllowed(notePath); err != nil {
+			if filter.IsAccessDenied(err) {
+				formatter.Error(err)
+				os.Exit(ExitAccessDenied)
+			}
+			formatter.Error(err)
+			return err
+		}
 
 		note, err := client.GetNote(notePath)
 		if err != nil {

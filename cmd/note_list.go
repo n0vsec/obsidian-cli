@@ -42,6 +42,23 @@ Examples:
 			return err
 		}
 
+		// Apply path filtering - build full paths for filter check
+		if pathFilter := GetPathFilter(); pathFilter != nil {
+			var filtered []string
+			for _, entry := range entries {
+				fullPath := entry
+				if dirPath != "" {
+					fullPath = filepath.Join(dirPath, entry)
+				}
+				// Normalize: remove trailing slash for filter check
+				checkPath := strings.TrimSuffix(fullPath, "/")
+				if pathFilter.IsAllowed(checkPath) {
+					filtered = append(filtered, entry)
+				}
+			}
+			entries = filtered
+		}
+
 		// For JSON output, return structured data
 		if GetOutputFormat() == "json" || GetOutputFormat() == "jsonl" {
 			type listEntry struct {

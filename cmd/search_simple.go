@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"github.com/spf13/cobra"
+
+	"github.com/n0v/obsidian-cli/internal/api"
 )
 
 var (
@@ -33,6 +35,17 @@ Examples:
 		if err != nil {
 			formatter.Error(err)
 			return err
+		}
+
+		// Filter results by path
+		if pathFilter := GetPathFilter(); pathFilter != nil {
+			var filtered []api.SearchResult
+			for _, r := range results {
+				if pathFilter.IsAllowed(r.Filename) {
+					filtered = append(filtered, r)
+				}
+			}
+			results = filtered
 		}
 
 		if len(results) == 0 {
