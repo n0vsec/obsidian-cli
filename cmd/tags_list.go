@@ -33,6 +33,9 @@ Examples:
 			return err
 		}
 
+		// Apply path filter to respect deny rules
+		files = FilterPaths(files)
+
 		// Collect tags from all markdown files
 		tagCounts := make(map[string]int)
 
