@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/n0v/obsidian-cli/internal/filter"
 )
 
 var queryDataviewCmd = &cobra.Command{
@@ -49,8 +51,47 @@ Examples:
 			return err
 		}
 
+		// Apply path filtering to results
+		if pathFilter := GetPathFilter(); pathFilter != nil {
+			results = filterDataviewResults(results, pathFilter)
+		}
+
 		return formatter.Output(results)
 	},
+}
+
+// filterDataviewResults filters Dataview query results by path.
+// It extracts the filename from each result and only keeps results
+// where the path is allowed by the filter. Items without a filename
+// are excluded (fail-closed for security).
+func filterDataviewResults(results interface{}, pathFilter *filter.PathFilter) interface{} {
+	// Type assert to slice - if not an array, return as-is
+	// (might be nil, empty, or error response)
+	arr, ok := results.([]interface{})
+	if !ok {
+		return results
+	}
+
+	var filtered []interface{}
+	for _, item := range arr {
+		obj, ok := item.(map[string]interface{})
+		if !ok {
+			// Not an object, skip (fail-closed)
+			continue
+		}
+
+		filename, ok := obj["filename"].(string)
+		if !ok || filename == "" {
+			// No filename field or empty, skip (fail-closed)
+			continue
+		}
+
+		if pathFilter.IsAllowed(filename) {
+			filtered = append(filtered, item)
+		}
+	}
+
+	return filtered
 }
 
 func init() {
