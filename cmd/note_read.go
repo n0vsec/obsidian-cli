@@ -26,7 +26,8 @@ Examples:
   obsidian-cli --format json note read "Notes/example.md"`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		notePath := args[0]
+		// Normalize path at entry point to prevent bypass attacks
+		notePath := filter.NormalizePath(args[0])
 		client := GetAPIClient()
 		formatter := NewFormatter()
 

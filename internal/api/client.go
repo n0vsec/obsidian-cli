@@ -3,9 +3,13 @@ package api
 import (
 	"crypto/tls"
 	"fmt"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-resty/resty/v2"
+
+	"github.com/n0v/obsidian-cli/internal/filter"
 )
 
 // Client wraps the Obsidian REST API
@@ -90,6 +94,30 @@ func NewClient(host string, port int, protocol, apiKey string, verifySSL bool) *
 	}
 }
 
+// vaultPath constructs a properly encoded vault API path.
+// Each path segment is URL-encoded to handle spaces, special chars, etc.
+// Normalizes the path first as defense-in-depth.
+func (c *Client) vaultPath(path string, trailingSlash bool) string {
+	// Normalize path first (defense-in-depth)
+	path = filter.NormalizePath(path)
+
+	if path == "" {
+		return "/vault/"
+	}
+
+	// Split path into segments and encode each one
+	segments := strings.Split(path, "/")
+	for i, seg := range segments {
+		segments[i] = url.PathEscape(seg)
+	}
+
+	encoded := "/vault/" + strings.Join(segments, "/")
+	if trailingSlash {
+		encoded += "/"
+	}
+	return encoded
+}
+
 // GetNote retrieves a note by path
 func (c *Client) GetNote(path string) (*Note, error) {
 	var note Note
@@ -99,7 +127,7 @@ func (c *Client) GetNote(path string) (*Note, error) {
 		SetHeader("Accept", "application/vnd.olrapi.note+json").
 		SetResult(&note).
 		SetError(&errResp).
-		Get("/vault/" + path)
+		Get(c.vaultPath(path, false))
 
 	if err != nil {
 		return nil, fmt.Errorf("request failed: %w", err)
@@ -124,7 +152,7 @@ func (c *Client) GetNoteContent(path string) (string, error) {
 	resp, err := c.resty.R().
 		SetHeader("Accept", "text/markdown").
 		SetError(&errResp).
-		Get("/vault/" + path)
+		Get(c.vaultPath(path, false))
 
 	if err != nil {
 		return "", fmt.Errorf("request failed: %w", err)
@@ -149,7 +177,7 @@ func (c *Client) CreateNote(path, content string) error {
 		SetHeader("Content-Type", "text/markdown").
 		SetBody(content).
 		SetError(&errResp).
-		Put("/vault/" + path)
+		Put(c.vaultPath(path, false))
 
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
@@ -170,7 +198,7 @@ func (c *Client) AppendNote(path, content string) error {
 		SetHeader("Content-Type", "text/markdown").
 		SetBody(content).
 		SetError(&errResp).
-		Post("/vault/" + path)
+		Post(c.vaultPath(path, false))
 
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
@@ -189,7 +217,7 @@ func (c *Client) DeleteNote(path string) error {
 
 	resp, err := c.resty.R().
 		SetError(&errResp).
-		Delete("/vault/" + path)
+		Delete(c.vaultPath(path, false))
 
 	if err != nil {
 		return fmt.Errorf("request failed: %w", err)
@@ -221,10 +249,7 @@ func (c *Client) ListDirectory(path string) ([]string, error) {
 	var result DirectoryListResponse
 	var errResp ErrorResponse
 
-	endpoint := "/vault/"
-	if path != "" {
-		endpoint = "/vault/" + path + "/"
-	}
+	endpoint := c.vaultPath(path, true)
 
 	resp, err := c.resty.R().
 		SetHeader("Accept", "application/json").
