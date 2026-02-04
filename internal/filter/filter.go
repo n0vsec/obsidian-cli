@@ -3,11 +3,52 @@ package filter
 import (
 	"bufio"
 	"fmt"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 
 	gitignore "github.com/sabhiram/go-gitignore"
 )
+
+// NormalizePath standardizes path format for consistent matching.
+// Handles: URL encoding, leading/trailing slashes, double slashes, .., ., backslashes.
+// Returns empty string for paths that attempt to escape vault root (leading ..).
+func NormalizePath(path string) string {
+	// Handle empty path
+	if path == "" {
+		return ""
+	}
+
+	// URL-decode the path to prevent encoding bypasses (%2F → /)
+	if decoded, err := url.PathUnescape(path); err == nil {
+		path = decoded
+	}
+
+	// Normalize backslashes to forward slashes before Clean (cross-platform)
+	path = strings.ReplaceAll(path, "\\", "/")
+
+	// Clean path (resolves .., //, ., etc.)
+	path = filepath.Clean(path)
+
+	// Handle edge case: Clean() returns "." for empty/current dir
+	if path == "." {
+		return ""
+	}
+
+	// Ensure forward slashes (cross-platform consistency)
+	path = filepath.ToSlash(path)
+
+	// Remove leading slash (do this after Clean to handle //path → /path)
+	path = strings.TrimPrefix(path, "/")
+
+	// Reject paths that attempt to escape vault root
+	if strings.HasPrefix(path, "..") {
+		return ""
+	}
+
+	return path
+}
 
 // PathFilter applies gitignore-style pattern matching to determine
 // which vault paths are accessible. Uses deny-first with allow overrides.
@@ -104,8 +145,16 @@ func (f *PathFilter) IsAllowed(path string) bool {
 		return true
 	}
 
-	// Normalize path (remove leading slash if present)
-	path = strings.TrimPrefix(path, "/")
+	// Track original path to detect vault escape attempts
+	originalPath := path
+
+	// Normalize path for consistent matching
+	path = NormalizePath(path)
+
+	// If original was non-empty but normalized to empty, it's a vault escape attempt
+	if originalPath != "" && path == "" {
+		return false
+	}
 
 	// If no deny patterns, everything is allowed
 	if f.denyMatcher == nil {
@@ -132,8 +181,8 @@ func (f *PathFilter) WhyDenied(path string) string {
 		return ""
 	}
 
-	// Normalize path
-	path = strings.TrimPrefix(path, "/")
+	// Normalize path for consistent matching
+	path = NormalizePath(path)
 
 	// Find matching deny pattern
 	for _, pattern := range f.denyPatterns {

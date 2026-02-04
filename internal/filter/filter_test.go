@@ -524,3 +524,142 @@ func TestIsAccessDenied(t *testing.T) {
 		t.Error("IsAccessDenied(nil) returned true")
 	}
 }
+
+func TestNormalizePath(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{"empty path", "", ""},
+		{"simple path", "file.md", "file.md"},
+		{"leading slash", "/Private/file.md", "Private/file.md"},
+		{"trailing slash", "Private/", "Private"},
+		{"double slashes", "Private//file.md", "Private/file.md"},
+		{"parent reference", "Private/../Public/file.md", "Public/file.md"},
+		{"current dir", "./Private/file.md", "Private/file.md"},
+		{"complex path", "/./Private/../Public//file.md", "Public/file.md"},
+		{"multiple parent refs", "a/b/c/../../d/file.md", "a/d/file.md"},
+		{"root only slash", "/", ""},
+		{"dot only", ".", ""},
+		{"multiple leading slashes", "///Private/file.md", "Private/file.md"},
+		{"nested double slashes", "a//b//c//file.md", "a/b/c/file.md"},
+		{"parent at start rejects vault escape", "../sibling/file.md", ""},
+		// URL encoding bypass attempts
+		{"url encoded slash", "Private%2Fsecret.md", "Private/secret.md"},
+		{"url encoded parent", "Private%2F..%2FPublic/file.md", "Public/file.md"},
+		{"double url encoded", "Private%252Fsecret.md", "Private%2Fsecret.md"},
+		{"url encoded backslash", "Private%5Csecret.md", "Private/secret.md"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NormalizePath(tt.input)
+			if got != tt.expected {
+				t.Errorf("NormalizePath(%q) = %q, want %q", tt.input, got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestPathFilter_IsAllowed_Normalization(t *testing.T) {
+	// These tests verify that bypass attempts via path manipulation are blocked
+	tests := []struct {
+		name    string
+		deny    []string
+		allow   []string
+		path    string
+		allowed bool
+	}{
+		{
+			name:    "bypass attempt with double slash",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Private//secret.md",
+			allowed: false,
+		},
+		{
+			name:    "bypass attempt with parent reference",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Private/../Private/secret.md",
+			allowed: false,
+		},
+		{
+			name:    "bypass attempt with current dir",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "./Private/secret.md",
+			allowed: false,
+		},
+		{
+			name:    "bypass attempt with trailing slash",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Private/secret.md/",
+			allowed: false,
+		},
+		{
+			name:    "bypass attempt with complex path",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "/./Private/../Private//secret.md",
+			allowed: false,
+		},
+		{
+			name:    "parent ref escaping to allowed path",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Private/../Public/readme.md",
+			allowed: true, // Normalizes to Public/readme.md which is not denied
+		},
+		{
+			name:    "legitimate path still works",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Public/readme.md",
+			allowed: true,
+		},
+		// URL encoding bypass attempts
+		{
+			name:    "url encoded slash bypass blocked",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Private%2Fsecret.md",
+			allowed: false, // Decodes to Private/secret.md, matches deny
+		},
+		{
+			name:    "url encoded traversal blocked",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "Public%2F..%2FPrivate/secret.md",
+			allowed: false, // Decodes and normalizes to Private/secret.md
+		},
+		// Vault escape attempts
+		{
+			name:    "vault escape attempt blocked",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "../Private/secret.md",
+			allowed: false, // Vault escape, normalizes to empty → denied
+		},
+		{
+			name:    "deep vault escape blocked",
+			deny:    []string{"Private/**"},
+			allow:   nil,
+			path:    "../../etc/passwd",
+			allowed: false, // Vault escape attempt
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := NewPathFilter(tt.deny, tt.allow)
+
+			got := f.IsAllowed(tt.path)
+			if got != tt.allowed {
+				t.Errorf("IsAllowed(%q) = %v, want %v", tt.path, got, tt.allowed)
+			}
+		})
+	}
+}

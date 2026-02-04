@@ -8,6 +8,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/n0v/obsidian-cli/internal/api"
+	"github.com/n0v/obsidian-cli/internal/filter"
 )
 
 var noteListCmd = &cobra.Command{
@@ -26,7 +27,8 @@ Examples:
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dirPath := ""
 		if len(args) > 0 {
-			dirPath = strings.TrimSuffix(args[0], "/")
+			// Normalize path at entry point to prevent bypass attacks
+			dirPath = filter.NormalizePath(args[0])
 		}
 
 		client := GetAPIClient()
